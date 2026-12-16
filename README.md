@@ -6,7 +6,13 @@ Every monsoon, the same junctions, underpasses and low-lying layouts in Bengalur
 
 > Built with React Native (Expo SDK 58), TypeScript and Open-Meteo rainfall data.
 
-<!-- Add screenshots here: Map · Alerts · Simulate -->
+<p align="center">
+  <img src="docs/screenshots/map.jpg" width="200" alt="Map tab: 21 flood-prone spots across Bengaluru, all green on a dry day, with search bar and Report water button" />
+  <img src="docs/screenshots/alerts.jpg" width="200" alt="Alerts tab during a simulated 25 mm/h storm: spots sorted by risk, most marked Severe" />
+  <img src="docs/screenshots/route.jpg" width="200" alt="Route tab: My location to Bellandur, 3 flood-prone spots on the way, 2 reports of water" />
+  <img src="docs/screenshots/simulate.jpg" width="200" alt="Simulate tab: storm presets, custom intensity and duration, result 3 High and 18 Severe" />
+</p>
+<p align="center"><sub>Map (live, dry day) · Alerts during a simulated storm · Route check · Storm simulator</sub></p>
 
 ## Features
 
