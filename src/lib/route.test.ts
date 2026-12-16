@@ -100,4 +100,12 @@ describe('routeVerdict', () => {
     assert.match(routeVerdict('severe', 3), /avoid this route/);
     assert.match(routeVerdict(null, 1), /Risk unknown/);
   });
+
+  it('mentions reported water on the way', () => {
+    assert.equal(
+      routeVerdict('high', 0, 1),
+      'No known flood-prone spots on this route, but water has been reported on the way.',
+    );
+    assert.match(routeVerdict('high', 2, 2), /Passes 2 flood-prone spots, and water has been reported at 2 places on the way\. Waterlogging likely/);
+  });
 });

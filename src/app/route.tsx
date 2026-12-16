@@ -140,7 +140,7 @@ export default function RouteScreen() {
               <View style={styles.verdictRow}>
                 {analysis.worstLevel ? <RiskBadge level={analysis.worstLevel} /> : <NoDataBadge />}
                 <ThemedText type="small" style={styles.verdictText}>
-                  {routeVerdict(analysis.worstLevel, analysis.spotsOnRoute.length)}
+                  {routeVerdict(analysis.worstLevel, analysis.spotsOnRoute.length, analysis.reportsOnRoute.length)}
                 </ThemedText>
               </View>
 

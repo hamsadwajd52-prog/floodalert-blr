@@ -16,6 +16,7 @@ import {
 import {
   activeReports,
   combineRisk,
+  DEPTH_FLOOR,
   reportsNear,
   worstDepth,
   type CombinedRisk,
@@ -301,7 +302,11 @@ export function useFlood(): FloodContextValue {
 export type RouteAnalysis = {
   spotsOnRoute: AlongRoute<FloodSpot & { status: SpotStatus }>[];
   reportsOnRoute: AlongRoute<Report>[];
-  /** Worst known level among spots on the route; null if none is known. */
+  /**
+   * Worst known level along the route: the highest spot level, raised to the
+   * floor implied by the worst report on the way (same rule as spots).
+   * Null when nothing is known.
+   */
   worstLevel: RiskLevel | null;
 };
 
@@ -318,10 +323,12 @@ export function useRouteAnalysis(): RouteAnalysis | null {
     );
     const reportsOnRoute = alongRoute(activeReports(reports), coords, REPORT_ON_ROUTE_KM);
     let worstLevel: RiskLevel | null = null;
-    for (const { item } of spotsOnRoute) {
-      const level = item.status.risk?.level;
+    const raise = (level: RiskLevel | null | undefined) => {
       if (level && (worstLevel === null || riskRank(level) > riskRank(worstLevel))) worstLevel = level;
-    }
+    };
+    for (const { item } of spotsOnRoute) raise(item.status.risk?.level);
+    const depth = worstDepth(reportsOnRoute.map((n) => n.item));
+    if (depth) raise(DEPTH_FLOOR[depth]);
     return { spotsOnRoute, reportsOnRoute, worstLevel };
   }, [route, statuses, reports]);
 }

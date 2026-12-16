@@ -127,19 +127,25 @@ export function alongRoute<T extends Coordinates>(
 }
 
 /** One-line summary for a checked route. */
-export function routeVerdict(worstLevel: RiskLevel | null, spotCount: number): string {
-  if (spotCount === 0) return 'No known flood-prone spots on this route.';
+export function routeVerdict(worstLevel: RiskLevel | null, spotCount: number, reportCount: number = 0): string {
   const spots = spotCount === 1 ? '1 flood-prone spot' : `${spotCount} flood-prone spots`;
+  const water = reportCount === 1 ? 'water has been reported on the way' : `water has been reported at ${reportCount} places on the way`;
+
+  if (spotCount === 0) {
+    if (reportCount === 0) return 'No known flood-prone spots on this route.';
+    return `No known flood-prone spots on this route, but ${water}.`;
+  }
+  const opening = reportCount > 0 ? `Passes ${spots}, and ${water}.` : `Passes ${spots}.`;
   switch (worstLevel) {
     case 'severe':
-      return `Passes ${spots}. Flooding likely on the way: avoid this route if you can.`;
+      return `${opening} Flooding likely: avoid this route if you can.`;
     case 'high':
-      return `Passes ${spots}. Waterlogging likely: allow extra time or consider another route.`;
+      return `${opening} Waterlogging likely: allow extra time or consider another route.`;
     case 'moderate':
-      return `Passes ${spots}. Expect puddles and slow traffic.`;
+      return `${opening} Expect puddles and slow traffic.`;
     case 'low':
       return `Passes ${spots}, all looking clear right now.`;
     default:
-      return `Passes ${spots}. Risk unknown until rainfall data loads.`;
+      return `${opening} Risk unknown until rainfall data loads.`;
   }
 }
