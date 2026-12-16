@@ -53,7 +53,8 @@
           "photosPermission": "FloodAlert BLR uses your photos so you can attach one to a waterlogging report.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ],
     "experiments": {
       "typedRoutes": true,

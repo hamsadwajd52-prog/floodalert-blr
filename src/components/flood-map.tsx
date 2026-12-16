@@ -1,20 +1,36 @@
-import { useEffect, useRef } from 'react';
-import { StyleSheet, Text, useColorScheme, View } from 'react-native';
-import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
+import {
+  Camera,
+  type CameraRef,
+  GeoJSONSource,
+  Layer,
+  Map as MapLibreMap,
+  Marker,
+  UserLocation,
+} from '@maplibre/maplibre-react-native';
+import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson';
+import { useEffect, useMemo, useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { DEPTH_STYLE } from '@/constants/report-style';
 import { RISK_STYLE } from '@/constants/risk-style';
 import { BENGALURU_REGION } from '@/data/flood-spots';
 import type { Coordinates } from '@/lib/geo';
+import { boundsOf, circlePolygon, toLngLat, zoomForLatSpan } from '@/lib/map-geometry';
 import type { Report, ReportCluster } from '@/lib/reports';
-import type { RouteCheck, SpotStatus } from '@/state/flood-context';
 import type { RiskLevel } from '@/lib/risk';
+import type { RouteCheck, SpotStatus } from '@/state/flood-context';
+
+/** Free vector tiles, no key or account needed. */
+export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
 const UNKNOWN_COLOR = '#868E96';
 const PLACE_COLOR = '#212529';
 const ROUTE_COLOR = '#1C7ED6';
 const UNKNOWN_FILL = 'rgba(134, 142, 150, 0.2)';
-const FOCUS_DELTA = 0.04;
+const CITY_CENTER = toLngLat(BENGALURU_REGION);
+const CITY_ZOOM = zoomForLatSpan(BENGALURU_REGION.latitudeDelta);
+const FOCUS_ZOOM = zoomForLatSpan(0.04);
+const PAN_MS = 500;
 
 export type FloodMapProps = {
   statuses: SpotStatus[];
@@ -37,6 +53,8 @@ export type FloodMapProps = {
   bottomPadding: number;
 };
 
+type SpotProps = { id: string; color: string; fill: string; selected: boolean };
+
 export function FloodMap({
   statuses,
   reports,
@@ -53,22 +71,21 @@ export function FloodMap({
   focus,
   bottomPadding,
 }: FloodMapProps) {
-  const mapRef = useRef<MapView>(null);
-  const scheme = useColorScheme();
+  const cameraRef = useRef<CameraRef>(null);
+
+  function panTo(point: Coordinates) {
+    cameraRef.current?.easeTo({ center: toLngLat(point), zoom: FOCUS_ZOOM, duration: PAN_MS });
+  }
 
   useEffect(() => {
-    if (!focus) return;
-    mapRef.current?.animateToRegion(
-      { latitude: focus.latitude, longitude: focus.longitude, latitudeDelta: FOCUS_DELTA, longitudeDelta: FOCUS_DELTA },
-      500,
-    );
+    if (focus) panTo(focus);
   }, [focus]);
 
   useEffect(() => {
     if (!route) return;
-    mapRef.current?.fitToCoordinates(route.geometry.coords, {
-      edgePadding: { top: 160, right: 40, bottom: bottomPadding + 120, left: 40 },
-      animated: true,
+    cameraRef.current?.fitBounds(boundsOf(route.geometry.coords), {
+      padding: { top: 160, right: 40, bottom: bottomPadding + 120, left: 40 },
+      duration: PAN_MS,
     });
     // Only refit when a new route is checked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,100 +93,153 @@ export function FloodMap({
 
   useEffect(() => {
     const selected = statuses.find((s) => s.spot.id === selectedSpotId);
-    if (!selected) return;
-    mapRef.current?.animateToRegion(
-      {
-        latitude: selected.spot.latitude,
-        longitude: selected.spot.longitude,
-        latitudeDelta: FOCUS_DELTA,
-        longitudeDelta: FOCUS_DELTA,
-      },
-      500,
-    );
+    if (selected) panTo(selected.spot);
     // Only pan when the selection changes, not on every data refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSpotId]);
 
   useEffect(() => {
     const selected = reports.find((r) => r.id === selectedReportId);
-    if (!selected) return;
-    mapRef.current?.animateToRegion(
-      { latitude: selected.latitude, longitude: selected.longitude, latitudeDelta: FOCUS_DELTA, longitudeDelta: FOCUS_DELTA },
-      500,
-    );
+    if (selected) panTo(selected);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedReportId]);
 
+  // Vector layers take GeoJSON; rebuild only when the inputs change.
+  const spotAreas = useMemo<FeatureCollection<Polygon, SpotProps>>(
+    () => ({
+      type: 'FeatureCollection',
+      features: statuses.map(({ spot, risk }) => ({
+        type: 'Feature',
+        id: spot.id,
+        properties: spotProps(spot.id, risk?.level ?? null, false),
+        geometry: { type: 'Polygon', coordinates: [circlePolygon(spot, 350 + spot.vulnerability * 100)] },
+      })),
+    }),
+    [statuses],
+  );
+
+  const spotPins = useMemo<FeatureCollection<Point, SpotProps>>(
+    () => ({
+      type: 'FeatureCollection',
+      features: statuses.map(({ spot, risk }) => ({
+        type: 'Feature',
+        id: spot.id,
+        properties: spotProps(spot.id, risk?.level ?? null, spot.id === selectedSpotId),
+        geometry: { type: 'Point', coordinates: toLngLat(spot) },
+      })),
+    }),
+    [statuses, selectedSpotId],
+  );
+
+  const routeLine = useMemo<Feature<LineString> | null>(
+    () =>
+      route
+        ? {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'LineString', coordinates: route.geometry.coords.map(toLngLat) },
+          }
+        : null,
+    [route],
+  );
+
+  const routeEnds = useMemo<FeatureCollection<Point> | null>(
+    () =>
+      route
+        ? {
+            type: 'FeatureCollection',
+            features: [route.from, route.to].map((end) => ({
+              type: 'Feature',
+              properties: { name: end.name },
+              geometry: { type: 'Point', coordinates: toLngLat(end) },
+            })),
+          }
+        : null,
+    [route],
+  );
+
   return (
-    <MapView
-      ref={mapRef}
+    <MapLibreMap
       style={StyleSheet.absoluteFill}
-      initialRegion={BENGALURU_REGION}
-      showsUserLocation={showsUserLocation}
-      showsMyLocationButton={false}
-      toolbarEnabled={false}
-      userInterfaceStyle={scheme === 'dark' ? 'dark' : 'light'}
-      mapPadding={{ top: 0, right: 0, bottom: bottomPadding, left: 0 }}
+      mapStyle={MAP_STYLE_URL}
+      contentInset={{ bottom: bottomPadding }}
+      compass={false}
+      attributionPosition={{ bottom: bottomPadding + 8, left: 8 }}
+      logoPosition={{ bottom: bottomPadding + 8, right: 8 }}
       onPress={(event) => {
-        // Taps on markers also reach the map on some platforms; ignore those.
-        if (event.nativeEvent.action !== 'marker-press') {
-          onSelectSpot(null);
-          onSelectReport(null);
-        }
+        // A tap that a source already handled arrives here with its features.
+        if ('features' in event.nativeEvent && event.nativeEvent.features.length > 0) return;
+        onSelectSpot(null);
+        onSelectReport(null);
       }}>
-      {statuses.map(({ spot, risk }) => {
-        const style = risk ? RISK_STYLE[risk.level] : null;
-        return (
-          <Circle
-            key={`area-${spot.id}`}
-            center={spot}
-            radius={350 + spot.vulnerability * 100}
-            fillColor={style ? style.fill : UNKNOWN_FILL}
-            strokeColor={style ? style.color : UNKNOWN_COLOR}
-            strokeWidth={1}
-          />
-        );
-      })}
+      <Camera ref={cameraRef} initialViewState={{ center: CITY_CENTER, zoom: CITY_ZOOM }} />
 
-      {statuses.map(({ spot, risk }) => (
-        <Marker
-          // Re-mount when the colour changes: Android caches pin images.
-          key={`pin-${spot.id}-${risk?.level ?? 'unknown'}`}
-          identifier={spot.id}
-          coordinate={spot}
-          pinColor={risk ? RISK_STYLE[risk.level].color : UNKNOWN_COLOR}
-          title={spot.name}
-          description={risk ? `${RISK_STYLE[risk.level].label} risk` : 'Risk unknown'}
-          tracksViewChanges={false}
-          onPress={() => onSelectSpot(spot.id)}
-        />
-      ))}
+      {showsUserLocation && <UserLocation accuracy />}
 
-      {route && (
+      <GeoJSONSource id="spot-areas" data={spotAreas}>
+        <Layer id="spot-area-fill" type="fill" style={{ fillColor: ['get', 'fill'], fillAntialias: true }} />
+        <Layer id="spot-area-line" type="line" style={{ lineColor: ['get', 'color'], lineWidth: 1 }} />
+      </GeoJSONSource>
+
+      {routeLine && routeEnds && (
         <>
-          <Polyline
-            coordinates={route.geometry.coords}
-            strokeColor={routeLevel ? RISK_STYLE[routeLevel].color : ROUTE_COLOR}
-            strokeWidth={5}
-            zIndex={1}
-          />
-          <Marker coordinate={route.from} pinColor={ROUTE_COLOR} title={route.from.name} description="Start" tracksViewChanges={false} />
-          <Marker coordinate={route.to} pinColor={ROUTE_COLOR} title={route.to.name} description="Destination" tracksViewChanges={false} />
+          <GeoJSONSource id="route-line" data={routeLine}>
+            <Layer
+              id="route-line-layer"
+              type="line"
+              style={{
+                lineColor: routeLevel ? RISK_STYLE[routeLevel].color : ROUTE_COLOR,
+                lineWidth: 5,
+                lineCap: 'round',
+                lineJoin: 'round',
+              }}
+            />
+          </GeoJSONSource>
+          <GeoJSONSource id="route-ends" data={routeEnds}>
+            <Layer
+              id="route-ends-layer"
+              type="circle"
+              style={{ circleRadius: 7, circleColor: ROUTE_COLOR, circleStrokeColor: '#FFFFFF', circleStrokeWidth: 2 }}
+            />
+          </GeoJSONSource>
         </>
       )}
+
+      <GeoJSONSource
+        id="spot-pins"
+        data={spotPins}
+        hitbox={{ top: 12, right: 12, bottom: 12, left: 12 }}
+        onPress={(event) => {
+          const id = event.nativeEvent.features[0]?.properties?.id;
+          if (typeof id === 'string') {
+            event.stopPropagation();
+            onSelectSpot(id);
+          }
+        }}>
+        <Layer
+          id="spot-pins-layer"
+          type="circle"
+          style={{
+            circleRadius: ['case', ['get', 'selected'], 12, 8],
+            circleColor: ['get', 'color'],
+            circleStrokeColor: '#FFFFFF',
+            circleStrokeWidth: ['case', ['get', 'selected'], 3, 2],
+          }}
+        />
+      </GeoJSONSource>
 
       {place && (
         <Marker
           key={`place-${place.latitude}-${place.longitude}`}
-          identifier="searched-place"
-          coordinate={place}
-          pinColor={PLACE_COLOR}
-          title={place.name}
-          description="Searched place"
-          zIndex={3}
-          tracksViewChanges={false}
-          onPress={onSelectPlace}
-        />
+          id="searched-place"
+          lngLat={toLngLat(place)}
+          anchor="bottom"
+          onPress={onSelectPlace}>
+          <View accessibilityLabel={`${place.name}, searched place`} style={styles.pin}>
+            <View style={styles.pinHead} />
+            <View style={styles.pinTail} />
+          </View>
+        </Marker>
       )}
 
       {clusters.map((cluster) => {
@@ -178,15 +248,10 @@ export function FloodMap({
         const label = cluster.people > 1 ? String(cluster.people) : null;
         return (
           <Marker
-            key={`cluster-${cluster.id}-${cluster.people}-${cluster.worst}`}
-            identifier={`cluster-${cluster.id}`}
-            coordinate={cluster}
-            anchor={{ x: 0.5, y: 0.5 }}
-            title={`${style.label} water`}
-            description={
-              cluster.people > 1 ? `${cluster.people} people reported or confirmed` : (cluster.lead.note ?? 'Reported by someone nearby')
-            }
-            zIndex={cluster.urgent ? 4 : 2}
+            key={`cluster-${cluster.id}`}
+            id={`cluster-${cluster.id}`}
+            lngLat={toLngLat(cluster)}
+            anchor="center"
             onPress={() => onSelectReport(cluster.lead.id)}>
             <View
               style={[
@@ -202,11 +267,39 @@ export function FloodMap({
           </Marker>
         );
       })}
-    </MapView>
+    </MapLibreMap>
   );
 }
 
+function spotProps(id: string, level: RiskLevel | null, selected: boolean): SpotProps {
+  const style = level ? RISK_STYLE[level] : null;
+  return { id, color: style ? style.color : UNKNOWN_COLOR, fill: style ? style.fill : UNKNOWN_FILL, selected };
+}
+
 const styles = StyleSheet.create({
+  pin: {
+    alignItems: 'center',
+  },
+  pinHead: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: PLACE_COLOR,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    elevation: 3,
+  },
+  pinTail: {
+    width: 0,
+    height: 0,
+    marginTop: -2,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 10,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: PLACE_COLOR,
+  },
   reportDot: {
     width: 22,
     height: 22,

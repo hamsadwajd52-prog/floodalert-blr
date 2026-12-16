@@ -34,7 +34,15 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with **Expo Go** ([Android](https://play.google.com/store/apps/details?id=host.exp.exponent) / [iOS](https://apps.apple.com/app/expo-go/id982107779)). No API keys are needed for development: without a backend, reports are stored on the device only.
+The map is [MapLibre](https://maplibre.org/) with free [OpenFreeMap](https://openfreemap.org/) vector tiles, so **no map API key, Google account or billing is needed**. MapLibre is native code that Expo Go does not ship, so the app runs in a *development build* instead of Expo Go:
+
+```bash
+npx expo run:android          # local build; needs Android Studio + a device or emulator
+# or, with an Expo account and no local toolchain:
+npx eas-cli build --profile development --platform android
+```
+
+Install the resulting APK once; after that `npx expo start` reloads your code into it like Expo Go would. No other keys are needed for development: without a backend, reports are stored on the device only.
 
 ### Shared reports (optional, free)
 
@@ -65,6 +73,8 @@ Supabase (or AsyncStorage) ─► report-store.ts ──────────
 | `src/lib/reports.ts` | Report model: 4-hour expiry, "nearby" matching, and how a report raises a spot's risk. Pure, tested. |
 | `src/lib/route.ts` | OSRM request/response, point-to-route distance, items along a route, verdict text. Pure, tested. |
 | `src/lib/search.ts`, `src/lib/share.ts` | Spot matching, geocoder query biasing, and share-sheet text. Pure, tested. |
+| `src/lib/map-geometry.ts` | Ground-true circles as GeoJSON polygons, route bounds, region-to-zoom conversion for the vector map. Pure, tested. |
+| `src/components/flood-map.tsx` | The MapLibre map: risk circles and pins as GeoJSON layers, report clusters and the searched place as markers, route line. |
 | `src/lib/questions.ts` | The one-tap questionnaire: questions, validation, human summaries. Pure, tested. |
 | `src/lib/report-store.ts` | Two interchangeable stores: Supabase (shared) and AsyncStorage (device only). Content-hashed photo uploads. |
 | `src/lib/device.ts` | Anonymous per-install id and local marks (my reports, my confirmations). |
@@ -124,11 +134,12 @@ What this means:
 - [x] Route check: "does my commute pass a flooded spot?"
 - [ ] Push notifications when a saved place reaches High risk
 - [ ] Calibrate thresholds against observed rain-gauge data
-- [ ] Release builds with EAS (needs a Google Maps API key for Android)
+- [x] Key-free map (MapLibre + OpenFreeMap) so release builds need no Google Maps billing account
+- [ ] Downloadable Android APK built with EAS
 
 ## Credits
 
 - Rainfall data: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)
 - Routing: [OSRM](https://project-osrm.org/) demo server on OpenStreetMap data (fine for a demo; a public release should self-host or use a paid provider)
-- Maps: [react-native-maps](https://github.com/react-native-maps/react-native-maps)
+- Maps: [MapLibre React Native](https://github.com/maplibre/maplibre-react-native) rendering [OpenFreeMap](https://openfreemap.org/) tiles (© [OpenMapTiles](https://openmaptiles.org/), data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors)
 - Backend: [Supabase](https://supabase.com/)

@@ -4,7 +4,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import type { FloodMapProps } from './flood-map';
 
-/** react-native-maps has no web support; point web visitors at the list instead. */
+/** The native map (MapLibre) has no web build; point web visitors at the list instead. */
 export function FloodMap(_props: FloodMapProps) {
   return (
     <View style={styles.container}>
