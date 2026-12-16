@@ -20,9 +20,13 @@ create table if not exists public.reports (
 
 -- Added in v2: anonymous device id (rate limiting, distinct confirmations),
 -- one-tap questionnaire answers, and a confirmation counter.
-alter table public.reports add column if not exists device_id text not null default 'unknown';
+alter table public.reports add column if not exists device_id text not null default 'legacy-unknown';
 alter table public.reports add column if not exists answers jsonb not null default '{}'::jsonb;
 alter table public.reports add column if not exists confirmations integer not null default 0;
+
+-- Rows created before device ids existed get a placeholder that satisfies
+-- the length rule below. New rows always carry a real id from the app.
+update public.reports set device_id = 'legacy-unknown' where char_length(device_id) < 8;
 
 alter table public.reports drop constraint if exists reports_device_id_check;
 alter table public.reports add constraint reports_device_id_check
