@@ -6,7 +6,8 @@
 import { DEPTH_STYLE } from '../constants/report-style.ts';
 import { RISK_STYLE } from '../constants/risk-style.ts';
 import { formatDistance, type Coordinates } from './geo.ts';
-import { timeAgo, worstDepth, type Depth, type Report } from './reports.ts';
+import { describeAnswers } from './questions.ts';
+import { confidenceLabel, isUrgent, timeAgo, worstDepth, type Depth, type Report } from './reports.ts';
 import type { RainWindow, RiskLevel } from './risk.ts';
 
 const APP = 'FloodAlert BLR';
@@ -45,7 +46,11 @@ export function spotShareMessage({ spot, level, rain, reports }: SpotShareInput,
 }
 
 export function reportShareMessage(report: Report, now: Date = new Date()): string {
-  const lines = [`💧 ${APP}: ${DEPTH_STYLE[report.depth].label} water reported ${timeAgo(report.createdAt, now)}`];
+  const prefix = isUrgent(report) ? '🚨' : '💧';
+  const lines = [`${prefix} ${APP}: ${DEPTH_STYLE[report.depth].label} water reported ${timeAgo(report.createdAt, now)}`];
+  lines.push(confidenceLabel(report));
+  const facts = describeAnswers(report.answers);
+  if (facts.length) lines.push(facts.join(' · '));
   if (report.note) lines.push(`“${report.note}”`);
   lines.push(DEPTH_STYLE[report.depth].description, `Map: ${mapsLink(report)}`);
   return lines.join('\n');

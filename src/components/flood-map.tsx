@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 
 import { DEPTH_STYLE } from '@/constants/report-style';
 import { RISK_STYLE } from '@/constants/risk-style';
 import { BENGALURU_REGION } from '@/data/flood-spots';
 import type { Coordinates } from '@/lib/geo';
-import type { Report } from '@/lib/reports';
+import type { Report, ReportCluster } from '@/lib/reports';
 import type { RouteCheck, SpotStatus } from '@/state/flood-context';
 import type { RiskLevel } from '@/lib/risk';
 
@@ -19,6 +19,8 @@ const FOCUS_DELTA = 0.04;
 export type FloodMapProps = {
   statuses: SpotStatus[];
   reports: Report[];
+  /** Reports grouped for display; one marker per cluster. */
+  clusters: ReportCluster[];
   /** A place the user searched for, if any. */
   place: (Coordinates & { name: string }) | null;
   onSelectPlace: () => void;
@@ -38,6 +40,7 @@ export type FloodMapProps = {
 export function FloodMap({
   statuses,
   reports,
+  clusters,
   place,
   onSelectPlace,
   route,
@@ -169,27 +172,33 @@ export function FloodMap({
         />
       )}
 
-      {reports.map((report) => {
-        const style = DEPTH_STYLE[report.depth];
-        const selected = report.id === selectedReportId;
+      {clusters.map((cluster) => {
+        const style = DEPTH_STYLE[cluster.worst];
+        const selected = cluster.reports.some((r) => r.id === selectedReportId);
+        const label = cluster.people > 1 ? String(cluster.people) : null;
         return (
           <Marker
-            key={`report-${report.id}`}
-            identifier={`report-${report.id}`}
-            coordinate={report}
+            key={`cluster-${cluster.id}-${cluster.people}-${cluster.worst}`}
+            identifier={`cluster-${cluster.id}`}
+            coordinate={cluster}
             anchor={{ x: 0.5, y: 0.5 }}
             title={`${style.label} water`}
-            description={report.note ?? 'Reported by someone nearby'}
-            zIndex={2}
-            onPress={() => onSelectReport(report.id)}>
+            description={
+              cluster.people > 1 ? `${cluster.people} people reported or confirmed` : (cluster.lead.note ?? 'Reported by someone nearby')
+            }
+            zIndex={cluster.urgent ? 4 : 2}
+            onPress={() => onSelectReport(cluster.lead.id)}>
             <View
               style={[
                 styles.reportDot,
                 { backgroundColor: style.color },
+                label !== null && styles.reportDotLarge,
                 selected && styles.reportDotSelected,
+                cluster.urgent && styles.reportDotUrgent,
               ]}
-              accessibilityLabel={`${style.label} water reported here`}
-            />
+              accessibilityLabel={`${style.label} water reported here${label ? `, ${label} people` : ''}${cluster.urgent ? ', urgent' : ''}`}>
+              {label !== null && <Text style={styles.reportCount}>{label}</Text>}
+            </View>
           </Marker>
         );
       })}
@@ -210,9 +219,22 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 3,
   },
+  reportDotLarge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   reportDotSelected: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    transform: [{ scale: 1.25 }],
+  },
+  reportDotUrgent: {
+    borderColor: '#C92A2A',
+  },
+  reportCount: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { FLOOD_SPOTS, type FloodSpot } from '@/data/flood-spots';
 import { distanceKm, type Coordinates } from '@/lib/geo';
 import { fetchHourlyRain, findNowIndex, type HourlyRain } from '@/lib/open-meteo';
+import { loadConfirmedIds, loadMyReportIds, rememberConfirmed, rememberMyReport } from '@/lib/device';
 import type { ResolvedPlace } from '@/lib/geocode';
 import { createReportStore, type Photo, type ReportStore } from '@/lib/report-store';
 import {
@@ -91,6 +92,11 @@ type FloodContextValue = {
   reportStoreKind: ReportStore['kind'];
   reportsError: string | null;
   addReport: (input: NewReport, photo?: Photo | null) => Promise<Report>;
+  /** "I see this too" on someone else's report. */
+  confirmReport: (id: string) => Promise<void>;
+  /** Ids of reports this device created or confirmed (persisted). */
+  myReportIds: ReadonlySet<string>;
+  confirmedIds: ReadonlySet<string>;
   selectedReportId: string | null;
   selectReport: (id: string | null) => void;
   /** The last route the user checked, shown on the map until cleared. */
@@ -115,6 +121,8 @@ export function FloodProvider({ children }: { children: ReactNode }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [reportsError, setReportsError] = useState<string | null>(null);
   const [route, setRoute] = useState<RouteCheck | null>(null);
+  const [myReportIds, setMyReportIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [confirmedIds, setConfirmedIds] = useState<ReadonlySet<string>>(() => new Set());
   const abortRef = useRef<AbortController | null>(null);
   const [store] = useState<ReportStore>(createReportStore);
 
@@ -180,11 +188,35 @@ export function FloodProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [loadReports]);
 
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadMyReportIds(), loadConfirmedIds()]).then(([mine, confirmed]) => {
+      if (cancelled) return;
+      setMyReportIds(new Set(mine));
+      setConfirmedIds(new Set(confirmed));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const addReport = useCallback(
     async (input: NewReport, photo?: Photo | null) => {
       const report = await store.add(input, photo);
       setReports((prev) => [report, ...prev.filter((r) => r.id !== report.id)]);
+      setMyReportIds((prev) => new Set(prev).add(report.id));
+      rememberMyReport(report.id).catch(() => {});
       return report;
+    },
+    [store],
+  );
+
+  const confirmReport = useCallback(
+    async (id: string) => {
+      const confirmations = await store.confirm(id);
+      setReports((prev) => prev.map((r) => (r.id === id ? { ...r, confirmations } : r)));
+      setConfirmedIds((prev) => new Set(prev).add(id));
+      rememberConfirmed(id).catch(() => {});
     },
     [store],
   );
@@ -262,6 +294,9 @@ export function FloodProvider({ children }: { children: ReactNode }) {
       reportStoreKind: store.kind,
       reportsError,
       addReport,
+      confirmReport,
+      myReportIds,
+      confirmedIds,
       selectedReportId,
       selectReport,
       route,
@@ -284,6 +319,9 @@ export function FloodProvider({ children }: { children: ReactNode }) {
       store.kind,
       reportsError,
       addReport,
+      confirmReport,
+      myReportIds,
+      confirmedIds,
       selectedReportId,
       selectReport,
       route,

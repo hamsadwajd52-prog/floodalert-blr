@@ -16,6 +16,7 @@ import { FLOOD_SPOTS } from '@/data/flood-spots';
 import { useTheme } from '@/hooks/use-theme';
 import type { Coordinates } from '@/lib/geo';
 import { resolvePlace } from '@/lib/geocode';
+import { activeReports, clusterReports } from '@/lib/reports';
 import { useFlood, useRouteAnalysis } from '@/state/flood-context';
 
 export default function MapScreen() {
@@ -41,8 +42,12 @@ export default function MapScreen() {
   const [reporting, setReporting] = useState(false);
   const [place, setPlace] = useState<Place | null>(null);
 
+  const clusters = useMemo(() => clusterReports(activeReports(reports)), [reports]);
   const selectedSpot = statuses.find((s) => s.spot.id === selectedSpotId);
   const selectedReport = reports.find((r) => r.id === selectedReportId);
+  const selectedCluster = selectedReport
+    ? clusters.find((c) => c.reports.some((r) => r.id === selectedReport.id)) ?? null
+    : null;
   const showPlace = place !== null && !selectedSpot && !selectedReport;
 
   // With no GPS fix, a report is placed at the open spot or searched place.
@@ -103,6 +108,7 @@ export default function MapScreen() {
       <FloodMap
         statuses={statuses}
         reports={reports}
+        clusters={clusters}
         place={place}
         route={route}
         routeLevel={routeAnalysis?.worstLevel ?? null}
@@ -164,7 +170,9 @@ export default function MapScreen() {
             onReport={() => setReporting(true)}
           />
         )}
-        {selectedReport && <ReportDetails report={selectedReport} onClose={() => selectReport(null)} />}
+        {selectedReport && (
+          <ReportDetails report={selectedReport} cluster={selectedCluster} onClose={() => selectReport(null)} />
+        )}
         {showPlace && (
           <PlaceCard
             place={place}

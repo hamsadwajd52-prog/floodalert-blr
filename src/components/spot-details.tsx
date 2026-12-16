@@ -8,7 +8,7 @@ import { DEPTH_STYLE } from '@/constants/report-style';
 import { RISK_STYLE, SPOT_TYPE_LABEL } from '@/constants/risk-style';
 import { Spacing } from '@/constants/theme';
 import { formatDistance } from '@/lib/geo';
-import { timeAgo, worstDepth } from '@/lib/reports';
+import { peopleCount, timeAgo, worstDepth } from '@/lib/reports';
 import { spotShareMessage } from '@/lib/share';
 import type { SpotStatus } from '@/state/flood-context';
 
@@ -23,6 +23,7 @@ type Props = {
 export function SpotDetails({ status, hasData, onClose, onReport }: Props) {
   const { spot, rain, risk, distanceKm, reports } = status;
   const worst = worstDepth(reports);
+  const people = reports.reduce((n, r) => n + peopleCount(r), 0);
   const shareText = () =>
     spotShareMessage({ spot, level: risk?.level ?? null, rain: hasData ? rain : null, reports });
 
@@ -47,7 +48,8 @@ export function SpotDetails({ status, hasData, onClose, onReport }: Props) {
         <View style={styles.reportsRow}>
           <View style={[styles.swatch, { backgroundColor: DEPTH_STYLE[worst].color }]} />
           <ThemedText type="small" style={styles.reportsText}>
-            {reports.length === 1 ? '1 report' : `${reports.length} reports`} nearby · worst{' '}
+            {reports.length === 1 ? '1 report' : `${reports.length} reports`}
+            {people > reports.length ? ` (${people} people)` : ''} nearby · worst{' '}
             {DEPTH_STYLE[worst].label.toLowerCase()} · latest {timeAgo(reports[0].createdAt)}
           </ThemedText>
         </View>

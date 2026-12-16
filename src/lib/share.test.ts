@@ -18,6 +18,8 @@ const kneeReport: Report = {
   note: 'Water up to the footpath',
   photoUrl: null,
   createdAt: tenMinAgo,
+  answers: { trend: 'rising', traffic: 'stuck' },
+  confirmations: 2,
 };
 
 describe('mapsLink', () => {
@@ -55,7 +57,9 @@ describe('spotShareMessage', () => {
 describe('reportShareMessage', () => {
   it('describes the report with its note', () => {
     const text = reportShareMessage(kneeReport, now);
-    assert.match(text, /^💧 FloodAlert BLR: Knee-deep water reported 10 min ago/);
+    assert.match(text, /^🚨 FloodAlert BLR: Knee-deep water reported 10 min ago/);
+    assert.match(text, /Confirmed by 2 other people/);
+    assert.match(text, /Water rising · Traffic stuck/);
     assert.match(text, /“Water up to the footpath”/);
     assert.match(text, /Map: https:\/\/maps\.google\.com/);
   });

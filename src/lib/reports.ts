@@ -10,6 +10,7 @@
  */
 
 import { distanceKm, type Coordinates } from './geo.ts';
+import type { Answers } from './questions.ts';
 import { RISK_LEVELS, riskRank, type RiskAssessment, type RiskLevel } from './risk.ts';
 
 export type Depth = 'ankle' | 'knee' | 'impassable';
@@ -24,11 +25,16 @@ export type Report = Coordinates & {
   photoUrl: string | null;
   /** ISO 8601 timestamp. */
   createdAt: string;
+  /** One-tap questionnaire answers; may be empty. */
+  answers: Answers;
+  /** Number of OTHER devices that tapped "I see this too". */
+  confirmations: number;
 };
 
 export type NewReport = Coordinates & {
   depth: Depth;
   note?: string;
+  answers?: Answers;
 };
 
 /** How long a report stays on the map. */
@@ -116,4 +122,78 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest ? `${hours} h ${rest} min ago` : `${hours} h ago`;
+}
+
+/** The reporter plus everyone who confirmed. */
+export function peopleCount(report: Pick<Report, 'confirmations'>): number {
+  return 1 + Math.max(0, report.confirmations);
+}
+
+export function confidenceLabel(report: Pick<Report, 'confirmations'>): string {
+  const others = Math.max(0, report.confirmations);
+  if (others === 0) return 'Unconfirmed · 1 report';
+  if (others === 1) return 'Confirmed by 1 other person';
+  return `Confirmed by ${others} other people`;
+}
+
+/** Needs quick attention: deep, rising, or blocking the road. */
+export function isUrgent(report: Pick<Report, 'depth' | 'answers'>): boolean {
+  const a = report.answers ?? {};
+  return report.depth === 'impassable' || a.trend === 'rising' || a.traffic === 'closed' || a.vehicles === 'none';
+}
+
+/** A new report this close to, and this soon after, an existing one is the same event. */
+export const DUPLICATE_RADIUS_KM = 0.1;
+export const DUPLICATE_WINDOW_MIN = 30;
+
+/** The newest recent report at this location, if any, so the user can confirm it instead. */
+export function findDuplicate<T extends Report>(reports: readonly T[], point: Coordinates, now: Date = new Date()): T | null {
+  const cutoff = now.getTime() - DUPLICATE_WINDOW_MIN * 60000;
+  const candidates = reports
+    .filter((r) => Date.parse(r.createdAt) >= cutoff && isActive(r, now) && distanceKm(r, point) <= DUPLICATE_RADIUS_KM)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return candidates[0] ?? null;
+}
+
+/** Reports closer than this are drawn as one marker. */
+export const CLUSTER_RADIUS_KM = 0.15;
+
+export type ReportCluster = {
+  /** Id of the lead (newest) report; stable key for the marker. */
+  id: string;
+  latitude: number;
+  longitude: number;
+  lead: Report;
+  reports: Report[];
+  /** Reporters plus confirmers across the cluster. */
+  people: number;
+  worst: Depth;
+  urgent: boolean;
+};
+
+/** Greedy clustering, newest report first; good enough for a few hundred points. */
+export function clusterReports(reports: readonly Report[]): ReportCluster[] {
+  const sorted = [...reports].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const clusters: ReportCluster[] = [];
+  for (const report of sorted) {
+    const home = clusters.find((c) => distanceKm(c, report) <= CLUSTER_RADIUS_KM);
+    if (home) {
+      home.reports.push(report);
+      home.people += peopleCount(report);
+      home.worst = worstDepth(home.reports) ?? home.worst;
+      home.urgent = home.urgent || isUrgent(report);
+    } else {
+      clusters.push({
+        id: report.id,
+        latitude: report.latitude,
+        longitude: report.longitude,
+        lead: report,
+        reports: [report],
+        people: peopleCount(report),
+        worst: report.depth,
+        urgent: isUrgent(report),
+      });
+    }
+  }
+  return clusters;
 }
