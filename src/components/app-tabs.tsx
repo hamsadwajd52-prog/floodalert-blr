@@ -13,19 +13,23 @@ export default function AppTabs() {
       indicatorColor={colors.backgroundElement}
       labelStyle={{ selected: { color: colors.text } }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/home.png')}
-          renderingMode="template"
-        />
+        <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="map.fill" md="map" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
-          renderingMode="template"
-        />
+      <NativeTabs.Trigger name="alerts">
+        <NativeTabs.Trigger.Label>Alerts</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="exclamationmark.triangle.fill" md="warning" />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="route">
+        <NativeTabs.Trigger.Label>Route</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="car.fill" md="directions_car" />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="simulate">
+        <NativeTabs.Trigger.Label>Simulate</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="cloud.heavyrain.fill" md="thunderstorm" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

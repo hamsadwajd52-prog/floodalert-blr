@@ -1,56 +1,124 @@
-# Welcome to your Expo app 👋
+# FloodAlert BLR
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A mobile app that warns Bengaluru commuters and residents about flood-prone spots before they get there.
 
-## Get started
+Every monsoon, the same junctions, underpasses and low-lying layouts in Bengaluru flood: Silk Board, Bellandur ORR, KR Circle underpass, Yelahanka, Horamavu. FloodAlert BLR combines **live rainfall forecasts** with a **map of known flood-prone spots** to show where flooding is likely in the next few hours.
 
-1. Install dependencies
+> Built with React Native (Expo SDK 58), TypeScript and Open-Meteo rainfall data.
 
-   ```bash
-   npm install
-   ```
+<!-- Add screenshots here: Map · Alerts · Simulate -->
 
-2. Start the app
+## Features
 
-   ```bash
-   npx expo start
-   ```
+- **Live risk map.** 21 flood-prone spots, coloured Low / Moderate / High / Severe from live rainfall. Tap a spot for details.
+- **Alerts list.** Every spot sorted by risk, with distance from you. Pull to refresh.
+- **Near me.** Jump the map to your location to see nearby spots.
+- **Simulate a storm.** Pick a rain intensity and duration ("25 mm/h for 2 hours") and watch which spots turn red. It runs through the same risk engine as live data, so the app can be demoed on a dry day.
+- **Community reports.** Tap **+ Report water**, choose ankle / knee / impassable, add an optional note and photo. Reports are anonymous, appear on the map for everyone and expire after 4 hours. A fresh report **raises the risk level** of the nearby spot, so people on the ground feed the engine.
+- **Search.** Type an area, road or junction. Known flood-prone spots match instantly; anything else is geocoded, pinned on the map, and summarised: nearest spots with their risk, and any water reported within 2 km.
+- **Route check.** Enter where you're going (from your location or any place) and the app fetches the road route from OSRM, finds every flood-prone spot and active report within 300 m of it, gives a verdict ("Passes 2 flood-prone spots. Waterlogging likely: allow extra time"), draws the route on the map coloured by the worst risk, and lets you share it.
+- **Share.** Every spot, report, searched place and route check has a Share button that opens the phone's share sheet with a plain-text summary and a Google Maps link, ready for WhatsApp or SMS.
+- **Light and dark mode**, screen-reader labels, and a risk label shown next to every colour, so the app never relies on colour alone.
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Scan the QR code with **Expo Go** ([Android](https://play.google.com/store/apps/details?id=host.exp.exponent) / [iOS](https://apps.apple.com/app/expo-go/id982107779)). No API keys are needed for development: without a backend, reports are stored on the device only.
 
-### Other setup steps
+### Shared reports (optional, free)
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+1. Create a project at [supabase.com](https://supabase.com) (free tier is enough).
+2. Open **SQL Editor → New query**, paste [`supabase/schema.sql`](supabase/schema.sql) and run it. It creates the `reports` table, a public `report-photos` bucket and the access rules.
+3. Copy `.env.example` to `.env` and fill in the project URL and publishable key from **Project Settings → API Keys**.
+4. Restart `npx expo start`. The report sheet now says "Reports are public".
 
-## Learn more
+| Command | What it does |
+|---|---|
+| `npm test` | Unit tests for the risk engine and data parsing (Node's built-in test runner) |
+| `npm run typecheck` | TypeScript check |
+| `npm run lint` | ESLint |
 
-To learn more about developing your project with Expo, look at the following resources:
+## How it works
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```
+Open-Meteo forecast API ──► open-meteo.ts ──► risk.ts ───┐
+ (one request, 21 points)    parse + find "now"  score     ├──► reports.ts ──► FloodProvider ──► Map / Alerts / Simulate
+Supabase (or AsyncStorage) ─► report-store.ts ───────────┘    combine        shared state,
+ community reports            list / add (+ photo upload)     rain + reports  15-min / 1-min refresh
+```
 
-## Join the community
+| Path | Purpose |
+|---|---|
+| `src/lib/risk.ts` | The risk engine. Pure TypeScript with no React Native imports, so it is unit-tested in plain Node. |
+| `src/lib/open-meteo.ts` | Builds one batched request for every spot, validates the response and finds the current hour (IST). |
+| `src/lib/reports.ts` | Report model: 4-hour expiry, "nearby" matching, and how a report raises a spot's risk. Pure, tested. |
+| `src/lib/route.ts` | OSRM request/response, point-to-route distance, items along a route, verdict text. Pure, tested. |
+| `src/lib/search.ts`, `src/lib/share.ts` | Spot matching, geocoder query biasing, and share-sheet text. Pure, tested. |
+| `src/lib/report-store.ts` | Two interchangeable stores: Supabase (shared) and AsyncStorage (device only). |
+| `supabase/schema.sql` | Table, storage bucket and row-level-security policies. Reports are insert-only from the app. |
+| `src/data/flood-spots.ts` | Curated list of flood-prone spots with a vulnerability rating (1–3). |
+| `src/state/flood-context.tsx` | App state: live vs simulation mode, data loading, user location, sorted results. |
+| `src/app/` | Screens (Expo Router): `index` (map), `alerts`, `route`, `simulate`. |
 
-Join our community of developers creating universal apps.
+### The risk model
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+A deliberately simple, explainable rule of thumb, **not** a hydrological model:
+
+```
+score = (rain in last 3 h + rain forecast for next 3 h) × vulnerability factor
+```
+
+| Vulnerability | Factor | | Score (mm) | Level |
+|---|---|---|---|---|
+| 1 – occasional | ×0.7 | | < 10 | Low |
+| 2 – recurring | ×1.0 | | 10–25 | Moderate |
+| 3 – chronic | ×1.4 | | 25–50 | High |
+| | | | ≥ 50 | Severe |
+
+An intense burst (≥ 25 mm in one hour, after adjusting for vulnerability) raises the level by one step. Drains cope with steady rain far better than with a short cloudburst.
+
+**Reports set a floor.** An active report within 800 m of a spot means the level cannot drop below: ankle-deep → Moderate, knee-deep → High, impassable → Severe. Rainfall can raise the level further but never lowers it below the floor while the report is live. An eyewitness beats a weather model; see the next section for why that matters here.
+
+## A data problem I found (and why the app has a simulator)
+
+I first planned a "replay past floods" mode using Open-Meteo's historical data. Before building it, I checked whether the data actually captured those floods:
+
+| Event | Location | Model total (best of 5 models) | Model peak hour (best of 5) | What happened |
+|---|---|---|---|---|
+| 4–5 Sep 2022 | Bellandur | 27.5 mm | 8.5 mm | Severe flooding, boats deployed |
+| 21–22 Oct 2024 | Yelahanka | 38.9 mm | 7.5 mm | Apartment complexes marooned |
+| 18–19 May 2025 | Horamavu | 61.4 mm | 12.2 mm | Severe flooding |
+
+Local rain-gauge readings reported for these events were around 100 mm or more (verify exact figures against KSNDMC/IMD reports before citing them). Global weather models run on grids several kilometres wide, and they **smooth out the small, intense convective storms** that cause Bengaluru's flash floods. A replay built on this data would show "Low" or "Moderate" during the city's worst floods. That would be misleading, so I didn't build it.
+
+What this means:
+1. **Live mode will tend to under-warn** during sudden cloudbursts. The app says so, and treats its output as guidance, not an official forecast.
+2. **The simulator** replaced replay, so the app can be demonstrated with honest "what if" inputs.
+3. **Crowdsourced reports** matter: people on the ground see flooding before any model does. That is why a report overrides the forecast rather than merely adding to it.
+
+## Limitations
+
+- Spot coordinates are approximate (hand-compiled from news coverage) and the list is not exhaustive. Cross-check against the city corporation's official list of vulnerable spots.
+- Risk thresholds are heuristic and not calibrated against observed flooding.
+- Reports are anonymous and unmoderated. The database only accepts well-formed rows (checked depth values, note length, image types and sizes) and the app ignores anything older than 4 hours, but there is no rate limiting yet; a public release would need it.
+- Not an official warning service. Always follow advice from the authorities.
+
+## Roadmap
+
+- [x] Crowdsourced "waterlogged here" reports with photo and depth, expiring after 4 hours
+- [ ] Rate limiting and a "this is wrong" flag on reports
+- [x] Route check: "does my commute pass a flooded spot?"
+- [ ] Push notifications when a saved place reaches High risk
+- [ ] Calibrate thresholds against observed rain-gauge data
+- [ ] Release builds with EAS (needs a Google Maps API key for Android)
+
+## Credits
+
+- Rainfall data: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)
+- Routing: [OSRM](https://project-osrm.org/) demo server on OpenStreetMap data (fine for a demo; a public release should self-host or use a paid provider)
+- Maps: [react-native-maps](https://github.com/react-native-maps/react-native-maps)
+- Backend: [Supabase](https://supabase.com/)
