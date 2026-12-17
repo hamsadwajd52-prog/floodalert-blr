@@ -27,6 +27,10 @@ Every monsoon, the same junctions, underpasses and low-lying layouts in Bengalur
 - **Share.** Every spot, report, searched place and route check has a Share button that opens the phone's share sheet with a plain-text summary and a Google Maps link, ready for WhatsApp or SMS.
 - **Light and dark mode**, screen-reader labels, and a risk label shown next to every colour, so the app never relies on colour alone.
 
+## Try it on Android
+
+Download the latest APK from the [Releases page](https://github.com/hamsadwajd52-prog/floodalert-blr/releases/latest), open it on your phone and allow "install from this source" when asked. No account or sign-in is needed. Reports you file are shared with everyone else running the app.
+
 ## Run it
 
 ```bash
