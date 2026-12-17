@@ -5,6 +5,7 @@ import {
   disableFloodWatch,
   enableFloodWatch,
   floodWatchSupported,
+  floodWatchUnavailableReason,
   isFloodWatchEnabled,
   loadLastCheck,
   loadSavedPlaces,
@@ -113,7 +114,7 @@ export function SavedPlacesProvider({ children }: { children: ReactNode }) {
   );
 
   const setAlerts = useCallback(async (on: boolean) => {
-    if (!floodWatchSupported) return 'Alerts work in the Android and iOS apps.';
+    if (!floodWatchSupported) return floodWatchUnavailableReason;
     try {
       if (!on) {
         await disableFloodWatch();
@@ -138,7 +139,7 @@ export function SavedPlacesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendTestAlert = useCallback(async () => {
-    if (!floodWatchSupported) return 'Alerts work in the Android and iOS apps.';
+    if (!floodWatchSupported) return floodWatchUnavailableReason;
     if (risks.length === 0) return 'Save a place first.';
     if (!(await requestAlertPermission())) {
       return 'Notifications are turned off for FloodAlert BLR. Turn them on in system settings.';

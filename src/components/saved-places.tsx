@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { RISK_STYLE } from '@/constants/risk-style';
+import { floodWatchUnavailableReason } from '@/lib/flood-watch';
 import { formatTime, useFlood } from '@/state/flood-context';
 import { MAX_SAVED_PLACES, placeSummary, type PlaceRisk } from '@/lib/watch';
 import { useSavedPlaces } from '@/state/saved-places-context';
@@ -103,7 +104,7 @@ export function SavedPlaces({ onOpenSpot }: Props) {
               lastCheck ? ` Last check ${formatTime(new Date(lastCheck.at))}${lastCheck.ok ? '' : ' (failed)'}.` : ''
             }`
           : alerts === 'unsupported'
-            ? 'Alerts work in the Android and iOS apps.'
+            ? floodWatchUnavailableReason
             : 'Turn on alerts to get a notification when a saved place reaches High risk.'}
       </ThemedText>
 
