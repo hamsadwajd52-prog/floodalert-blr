@@ -139,7 +139,7 @@ What this means:
 - [ ] Push notifications when a saved place reaches High risk
 - [ ] Calibrate thresholds against observed rain-gauge data
 - [x] Key-free map (MapLibre + OpenFreeMap) so release builds need no Google Maps billing account
-- [ ] Downloadable Android APK built with EAS
+- [x] Downloadable Android APK built with EAS ([v1.0.0](https://github.com/hamsadwajd52-prog/floodalert-blr/releases/tag/v1.0.0))
 
 ## Credits
 
