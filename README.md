@@ -16,7 +16,7 @@ Every monsoon, the same junctions, underpasses and low-lying layouts in Bengalur
 
 ## Features
 
-- **Live risk map.** 21 flood-prone spots, coloured Low / Moderate / High / Severe from live rainfall. Tap a spot for details.
+- **Live risk map.** 21 flood-prone spots, coloured Low / Moderate / High / Severe from live rainfall. Tap a spot for details. A one-line **rain outlook** in the header says whether it is raining, when rain starts ("Dry now. Rain expected from about 4 PM"), or that the next 24 hours are dry, so a green map on a dry day reads as a real all-clear.
 - **Alerts list.** Every spot sorted by risk, with distance from you. Pull to refresh.
 - **Near me.** Jump the map to your location to see nearby spots.
 - **Simulate a storm.** Pick a rain intensity and duration ("25 mm/h for 2 hours") and watch which spots turn red. It runs through the same risk engine as live data, so the app can be demoed on a dry day.
@@ -55,6 +55,7 @@ Install the resulting APK once; after that `npx expo start` reloads your code in
 2. Open **SQL Editor → New query**, paste [`supabase/schema.sql`](supabase/schema.sql) and run it. It creates the `reports` and `report_confirmations` tables, the abuse-limit triggers, a public `report-photos` bucket and the access rules. The script is idempotent: re-run it after pulling an update.
 3. Copy `.env.example` to `.env` and fill in the project URL and publishable key from **Project Settings → API Keys**.
 4. Restart `npx expo start`. The report sheet now says "Reports are public".
+5. Optional: Supabase pauses free projects after about a week without activity, which can happen in the dry season. [`.github/workflows/supabase-keepalive.yml`](.github/workflows/supabase-keepalive.yml) reads one row every three days to prevent that. Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as repository secrets to turn it on.
 
 | Command | What it does |
 |---|---|

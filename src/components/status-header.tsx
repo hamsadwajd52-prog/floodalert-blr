@@ -1,16 +1,28 @@
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { RISK_STYLE } from '@/constants/risk-style';
 import { Spacing } from '@/constants/theme';
+import { outlookMessage, rainOutlook } from '@/lib/outlook';
 import { RISK_LEVELS } from '@/lib/risk';
 import { modeSummary, useFlood } from '@/state/flood-context';
 
-/** App title, current mode and a count of spots at each risk level. */
+/** App title, current mode, a rain outlook and a count of spots at each risk level. */
 export function StatusHeader() {
   const { mode, scenario, live, counts, hasData, reports } = useFlood();
   const showCounts = hasData || reports.length > 0;
+
+  // Live mode only: on a dry day this tells users the green map is a real
+  // all-clear, not missing data. Computed as of the last fetch (data refreshes
+  // every 15 minutes), which keeps rendering pure.
+  const outlook = useMemo(() => {
+    if (mode !== 'live' || live.status !== 'ready') return null;
+    const now = live.fetchedAt;
+    const result = rainOutlook(live.series, now);
+    return result ? outlookMessage(result, now) : null;
+  }, [mode, live]);
 
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
@@ -23,6 +35,12 @@ export function StatusHeader() {
           {modeSummary(mode, scenario, live)}
         </ThemedText>
       </View>
+
+      {outlook && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {outlook}
+        </ThemedText>
+      )}
 
       {showCounts && (
         <View style={styles.row}>
