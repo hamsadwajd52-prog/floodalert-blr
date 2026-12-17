@@ -16,10 +16,10 @@ export function RiskBadge({ level, size = 'normal' }: { level: RiskLevel; size?:
   );
 }
 
-export function NoDataBadge() {
+export function NoDataBadge({ label = 'No data' }: { label?: string }) {
   return (
     <View style={[styles.badge, { backgroundColor: '#868E96' }]} accessibilityLabel="Risk unknown">
-      <Text style={[styles.text, { color: '#FFFFFF' }]}>No data</Text>
+      <Text style={[styles.text, { color: '#FFFFFF' }]}>{label}</Text>
     </View>
   );
 }

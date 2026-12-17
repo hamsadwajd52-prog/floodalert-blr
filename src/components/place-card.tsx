@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { NoDataBadge, RiskBadge } from '@/components/risk-badge';
+import { SavePlaceButton } from '@/components/save-place-button';
 import { ShareButton } from '@/components/share-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -88,6 +89,7 @@ export function PlaceCard({ place, statuses, reports, onSelectSpot, onReport, on
         <Pressable onPress={onReport} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}>
           <ThemedText type="smallBold">Report water here</ThemedText>
         </Pressable>
+        <SavePlaceButton target={place} />
         <ShareButton message={shareText} />
         <Pressable onPress={onClose} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}>
           <ThemedText type="smallBold">Close</ThemedText>
@@ -120,6 +122,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     alignItems: 'center',
     gap: Spacing.two,

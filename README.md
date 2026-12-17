@@ -24,6 +24,7 @@ Every monsoon, the same junctions, underpasses and low-lying layouts in Bengalur
 - **Confirmations instead of duplicates.** If someone already reported water within 100 m in the last 30 minutes, the app shows that report and offers **"Yes, I see this too"**. Confirmations count as people, not new dots. Nearby reports are drawn as one marker with a people count; reports marked rising, road closed or impassable show as **urgent**.
 - **Search.** Type an area, road or junction. Known flood-prone spots match instantly; anything else is geocoded, pinned on the map, and summarised: nearest spots with their risk, and any water reported within 2 km.
 - **Route check.** Enter where you're going (from your location or any place) and the app fetches the road route from OSRM, finds every flood-prone spot and active report within 300 m of it, gives a verdict ("Passes 2 flood-prone spots. Waterlogging likely: allow extra time"), draws the route on the map coloured by the worst risk, and lets you share it.
+- **Saved places and flood alerts.** Save up to five places (home, office, a junction on your commute) from any spot or searched place. Turn on alerts and the phone checks live rainfall and reports about every 30 minutes, **even with the app closed**, and sends a notification when a saved place reaches High risk. A place's risk is the worst of the known spots within 2 km, raised by water reported at the place itself. It won't nag: a place alerts again only if it gets worse or after 6 hours. Everything runs on the phone, with no push server or account. **Check now** and **Test alert** buttons show it working on a dry day.
 - **Share.** Every spot, report, searched place and route check has a Share button that opens the phone's share sheet with a plain-text summary and a Google Maps link, ready for WhatsApp or SMS.
 - **Light and dark mode**, screen-reader labels, and a risk label shown next to every colour, so the app never relies on colour alone.
 
@@ -84,6 +85,9 @@ Supabase (or AsyncStorage) ─► report-store.ts ──────────
 | `src/lib/device.ts` | Anonymous per-install id and local marks (my reports, my confirmations). |
 | `supabase/schema.sql` | Table, storage bucket and row-level-security policies. Reports are insert-only from the app. |
 | `src/data/flood-spots.ts` | Curated list of flood-prone spots with a vulnerability rating (1–3). |
+| `src/lib/watch.ts` | Saved-place risk, when to alert (threshold, 6-hour cooldown, escalation), alert text. Pure, tested. |
+| `src/lib/flood-watch.ts` | The background check: storage, notification channel and permission, WorkManager task registration. |
+| `index.ts`, `src/background/` | Custom entry point that defines the background task before Expo Router loads, so headless launches can run it. |
 | `src/state/flood-context.tsx` | App state: live vs simulation mode, data loading, user location, sorted results. |
 | `src/app/` | Screens (Expo Router): `index` (map), `alerts`, `route`, `simulate`. |
 
@@ -128,6 +132,7 @@ What this means:
 - Spot coordinates are approximate (hand-compiled from news coverage) and the list is not exhaustive. Cross-check against the city corporation's official list of vulnerable spots.
 - Risk thresholds are heuristic and not calibrated against observed flooding.
 - Reports are anonymous and unmoderated. Abuse limits live in the database, not the app: one report per device per 10 minutes, 10 per day, 30 confirmations per day, no confirming your own report, and clients cannot set ids or timestamps. Device ids are random UUIDs that are never served to other clients. Photos are stored under their content hash, so a re-uploaded image costs nothing. There is still no human moderation.
+- Background alerts run when the operating system allows. Android runs the check at most every 15–30 minutes and only with a network connection; battery savers on some phones (see [dontkillmyapp.com](https://dontkillmyapp.com)) delay it further or stop it when the app is swiped away. A server-side push would be more reliable, at the cost of storing users' places.
 - Not an official warning service. Always follow advice from the authorities.
 
 ## Roadmap
@@ -136,7 +141,7 @@ What this means:
 - [x] Rate limiting, confirmations and duplicate handling on reports
 - [ ] A "this is wrong" flag and crowd-sourced promotion of new flood-prone spots from "flooded here before" answers
 - [x] Route check: "does my commute pass a flooded spot?"
-- [ ] Push notifications when a saved place reaches High risk
+- [x] Notifications when a saved place reaches High risk (on-device background check, no push server)
 - [ ] Calibrate thresholds against observed rain-gauge data
 - [x] Key-free map (MapLibre + OpenFreeMap) so release builds need no Google Maps billing account
 - [x] Downloadable Android APK built with EAS ([v1.0.0](https://github.com/hamsadwajd52-prog/floodalert-blr/releases/tag/v1.0.0))

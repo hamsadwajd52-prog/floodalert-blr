@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NoDataBadge, RiskBadge } from '@/components/risk-badge';
+import { SavedPlaces } from '@/components/saved-places';
 import { StatusHeader } from '@/components/status-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -32,6 +33,12 @@ export default function AlertsScreen() {
             ) : undefined
           }>
           <StatusHeader />
+
+          <SavedPlaces onOpenSpot={openOnMap} />
+
+          <ThemedText type="smallBold" style={styles.heading}>
+            All flood-prone spots
+          </ThemedText>
 
           {mode === 'live' && live.status === 'error' && (
             <ThemedText type="small" themeColor="textSecondary">
@@ -123,6 +130,9 @@ const styles = StyleSheet.create({
   rowText: {
     flex: 1,
     gap: Spacing.half,
+  },
+  heading: {
+    fontSize: 17,
   },
   footnote: {
     textAlign: 'center',

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { NoDataBadge, RiskBadge } from '@/components/risk-badge';
+import { SavePlaceButton } from '@/components/save-place-button';
 import { ShareButton } from '@/components/share-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -94,6 +95,9 @@ export function SpotDetails({ status, hasData, onClose, onReport }: Props) {
             <ThemedText type="smallBold">Report water here</ThemedText>
           </Pressable>
         )}
+        <SavePlaceButton
+          target={{ name: spot.name, latitude: spot.latitude, longitude: spot.longitude, spotId: spot.id }}
+        />
         <ShareButton message={shareText} />
         {onClose && (
           <Pressable
@@ -160,6 +164,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     alignItems: 'center',
     gap: Spacing.two,
