@@ -177,8 +177,8 @@ export function FloodMap({
       {showsUserLocation && <UserLocation accuracy />}
 
       <GeoJSONSource id="spot-areas" data={spotAreas}>
-        <Layer id="spot-area-fill" type="fill" style={{ fillColor: ['get', 'fill'], fillAntialias: true }} />
-        <Layer id="spot-area-line" type="line" style={{ lineColor: ['get', 'color'], lineWidth: 1 }} />
+        <Layer id="spot-area-fill" type="fill" paint={{ 'fill-color': ['get', 'fill'], 'fill-antialias': true }} />
+        <Layer id="spot-area-line" type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': 1 }} />
       </GeoJSONSource>
 
       {routeLine && routeEnds && (
@@ -187,11 +187,10 @@ export function FloodMap({
             <Layer
               id="route-line-layer"
               type="line"
-              style={{
-                lineColor: routeLevel ? RISK_STYLE[routeLevel].color : ROUTE_COLOR,
-                lineWidth: 5,
-                lineCap: 'round',
-                lineJoin: 'round',
+              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+              paint={{
+                'line-color': routeLevel ? RISK_STYLE[routeLevel].color : ROUTE_COLOR,
+                'line-width': 5,
               }}
             />
           </GeoJSONSource>
@@ -199,7 +198,12 @@ export function FloodMap({
             <Layer
               id="route-ends-layer"
               type="circle"
-              style={{ circleRadius: 7, circleColor: ROUTE_COLOR, circleStrokeColor: '#FFFFFF', circleStrokeWidth: 2 }}
+              paint={{
+                'circle-radius': 7,
+                'circle-color': ROUTE_COLOR,
+                'circle-stroke-color': '#FFFFFF',
+                'circle-stroke-width': 2,
+              }}
             />
           </GeoJSONSource>
         </>
@@ -219,11 +223,11 @@ export function FloodMap({
         <Layer
           id="spot-pins-layer"
           type="circle"
-          style={{
-            circleRadius: ['case', ['get', 'selected'], 12, 8],
-            circleColor: ['get', 'color'],
-            circleStrokeColor: '#FFFFFF',
-            circleStrokeWidth: ['case', ['get', 'selected'], 3, 2],
+          paint={{
+            'circle-radius': ['case', ['boolean', ['get', 'selected'], false], 12, 8],
+            'circle-color': ['get', 'color'],
+            'circle-stroke-color': '#FFFFFF',
+            'circle-stroke-width': ['case', ['boolean', ['get', 'selected'], false], 3, 2],
           }}
         />
       </GeoJSONSource>
